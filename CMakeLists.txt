@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.20)
+project(microcode-generator)
+
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+set(SOURCE_FILES src/c/main.c src/c/token.c)
+set(INCLUDE_DIR src/include)
+set(OUT_TARGET microgen)
+
+add_executable(${OUT_TARGET})
+target_include_directories(${OUT_TARGET} PUBLIC ${INCLUDE_DIR})
+target_sources(${OUT_TARGET} PUBLIC ${SOURCE_FILES})

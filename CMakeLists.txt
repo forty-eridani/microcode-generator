@@ -2,8 +2,9 @@ cmake_minimum_required(VERSION 3.20)
 project(microcode-generator)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_BUILD_TYPE Debug)
 
-set(SOURCE_FILES src/c/main.c src/c/token.c)
+set(SOURCE_FILES src/c/main.c src/c/Token.c)
 set(INCLUDE_DIR src/include)
 set(OUT_TARGET microgen)
 

@@ -56,15 +56,27 @@ typedef struct {
   uint8_t len;
 } Identifier;
 
+typedef struct {
+	const char* source;
+	char* cur;
+} Tokenizer;
+
+Tokenizer CreateTokenizer(char* source);
+
 // Start is the start of the string, and will be set to point to the first
 // character of the string to be processed
-Token GetToken(char *start, char **end);
+Token GetToken(Tokenizer* tokenizer);
 
 // Prints the token to stdout
 void PrintToken(Token token);
 
-// Gets the identifier address from the token. Returns null if token is not an
-// identifier
-const char *GetTokenString(Token token);
+// Gets the identifier from the id of an identifier token. Returns an empty
+// identifier if there is no token at the given index
+Identifier GetTokenStringFromId(uint8_t id);
+
+// Gets the identifier from a token. Returns an empty identifier if
+// token is not an identifier or if the index inside of the token is out of
+// bounds.
+Identifier GetTokenStringFromToken(Token token);
 
 #endif

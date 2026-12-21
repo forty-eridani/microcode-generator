@@ -72,11 +72,14 @@ void PrintToken(Token token);
 
 // Gets the identifier from the id of an identifier token. Returns an empty
 // identifier if there is no token at the given index
-Identifier GetTokenStringFromId(uint8_t id);
+Identifier GetIdentifierStringFromId(uint8_t id);
 
 // Gets the identifier from a token. Returns an empty identifier if
 // token is not an identifier or if the index inside of the token is out of
 // bounds.
-Identifier GetTokenStringFromToken(Token token);
+Identifier GetIdentifierStringFromToken(Token token);
+
+// Returns the token as a string
+const char* GetTokenString(TokenType type);
 
 #endif

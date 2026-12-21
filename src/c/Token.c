@@ -1,17 +1,19 @@
 #include "Token.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define MAX_IDENTIFIERS UINT8_MAX
 #define MAX_IDENTIFIER_LEN UINT8_MAX
-#define MAX_NUM_LENGTH 4
+#define MAX_NUM_LENGTH 3
 #define NULL_IDENTIFIER                                                        \
   (Identifier) { .location = NULL, .len = 0 }
+#define UNKNOWN_TOKEN_INDEX TOKEN_ERROR + 1
 
 static Identifier IdentifierTable[MAX_IDENTIFIERS];
 static unsigned int NextIdentifierIndex = 0;
-static unsigned int Line = 0;
+static unsigned int Line = 1;
 
 static const char *TokenStringMap[] = {
     [TOKEN_OPEN_BRACE] = "<Token '{'>",
@@ -21,21 +23,23 @@ static const char *TokenStringMap[] = {
     [TOKEN_SEMICOLON] = "<Token ';'>",
     [TOKEN_COLON] = "<Token ':'>",
     [TOKEN_EQUAL] = "<Token '='>",
-    [TOKEN_NUMBER] = "<Token '{'>",
-    [TOKEN_CONFIG] = "<Token '{'>",
+    [TOKEN_CONFIG] = "<Token 'config'>",
     [TOKEN_ROUTINES] = "<Token 'routines'>",
-    [TOKEN_OP] = "<Token '{'>",
+    [TOKEN_OP] = "<Token 'op'>",
     [TOKEN_IF] = "<Token 'if'>",
-    [TOKEN_ON] = "<Token '{'>",
+    [TOKEN_ON] = "<Token 'on'>",
     [TOKEN_OFF] = "<Token 'off'>",
-    [TOKEN_ADDRESS_LEN] = "<Token '{'>",
+    [TOKEN_ADDRESS_LEN] = "<Token 'address_len'>",
     [TOKEN_OUTPUT_WIDTH] = "<Token 'output_width'>",
     [TOKEN_OP_LEN] = "<Token 'op_len'>",
     [TOKEN_INPUTS] = "<Token 'inputs'>",
     [TOKEN_SIGNALS] = "<Token 'signals'>",
     [TOKEN_ITER_LEN] = "<Token 'iter_len'>",
+    [TOKEN_IDENTIFIER] = "<Token Identifier>",
+    [TOKEN_NUMBER] = "<Token Number>",
     [TOKEN_EOF] = "<Token EOF>",
     [TOKEN_ERROR] = "<Error Token>",
+    [UNKNOWN_TOKEN_INDEX] = "Unknown",
 };
 
 static inline char peek(const char *s) {
@@ -45,15 +49,15 @@ static inline char peek(const char *s) {
   return *(s + 1);
 }
 
-static inline char iterate(char *s) {
-  if (*s == '\0')
-    return *s;
+static inline char iterate(char **s) {
+  if (**s == '\0')
+    return **s;
 
-  return *(++s);
+  return *(++(*s));
 }
 
 static inline char *skipWhitespace(char *s) {
-  while (*s != '\0' && (*s == ' ' || *s == '\n')) {
+  while (*s == ' ') {
     s++;
   }
 
@@ -95,7 +99,7 @@ static Token matchKeyword(Tokenizer *tokenizer, const char *keywordEnd,
               Line, buf);
 
       tokenizer->cur = end;
-      return (Token){.type = TOKEN_ERROR, .line = Line};
+      return (Token){.type = TOKEN_ERROR, .line = Line, .data = {.num = 0}};
     } else if (len > MAX_IDENTIFIER_LEN) {
       fprintf(stderr,
               "[Token Error Line %u] Identifier exceeds maximum "
@@ -103,7 +107,7 @@ static Token matchKeyword(Tokenizer *tokenizer, const char *keywordEnd,
               Line);
 
       tokenizer->cur = end;
-      return (Token){.type = TOKEN_ERROR, .line = Line};
+      return (Token){.type = TOKEN_ERROR, .line = Line, .data = {.num = 0}};
     }
 
     IdentifierTable[NextIdentifierIndex++] = (Identifier){
@@ -136,7 +140,7 @@ static Token matchIdentifier(Tokenizer *tokenizer) {
             Line, buf);
 
     tokenizer->cur = end;
-    return (Token){.type = TOKEN_ERROR, .line = Line};
+    return (Token){.type = TOKEN_ERROR, .line = Line, .data = {.num = 0}};
   } else if (len > MAX_IDENTIFIER_LEN) {
     fprintf(stderr,
             "[Token Error Line %u] Identifier exceeds maximum "
@@ -144,7 +148,7 @@ static Token matchIdentifier(Tokenizer *tokenizer) {
             Line);
 
     tokenizer->cur = end;
-    return (Token){.type = TOKEN_ERROR, .line = Line};
+    return (Token){.type = TOKEN_ERROR, .line = Line, .data = {.num = 0}};
   }
 
   IdentifierTable[NextIdentifierIndex++] = (Identifier){
@@ -170,9 +174,8 @@ Token GetToken(Tokenizer *tokenizer) {
     if (isAlpha(*s) || *s == '_') {
       size_t size;
       Token token;
-      char *start = s;
 
-      switch (*(s++)) {
+      switch (*s) {
       case 'c':
         token = matchKeyword(tokenizer, "config", TOKEN_CONFIG);
         break;
@@ -180,26 +183,58 @@ Token GetToken(Tokenizer *tokenizer) {
         token = matchKeyword(tokenizer, "routines", TOKEN_ROUTINES);
         break;
       case 'o': {
-        iterate(s);
-        switch (*(s - 1)) {
+        switch (iterate(&s)) {
         case 'n':
           token = matchKeyword(tokenizer, "on", TOKEN_ON);
           break;
-        case 'p':
-          token = matchKeyword(tokenizer, "op", TOKEN_OP);
+        case 'p': {
+          switch (iterate(&s)) {
+          case '_':
+            token = matchKeyword(tokenizer, "op_len", TOKEN_OP_LEN);
+            break;
+          default:
+            token = matchKeyword(tokenizer, "op", TOKEN_OP);
+            break;
+          }
+
           break;
+        }
         case 'f':
           token = matchKeyword(tokenizer, "off", TOKEN_OFF);
+          break;
+        case 'u':
+          token = matchKeyword(tokenizer, "output_width", TOKEN_OUTPUT_WIDTH);
           break;
         default:
           token = matchIdentifier(tokenizer);
           break;
         }
-      }
-      case 'i': {
-        token = matchKeyword(tokenizer, "if", TOKEN_IF);
+
         break;
       }
+      case 'a':
+        token = matchKeyword(tokenizer, "address_len", TOKEN_ADDRESS_LEN);
+        break;
+      case 'i': {
+        switch (iterate(&s)) {
+        case 'f':
+          token = matchKeyword(tokenizer, "if", TOKEN_IF);
+          break;
+        case 't':
+          token = matchKeyword(tokenizer, "iter_len", TOKEN_ITER_LEN);
+          break;
+        case 'n':
+          token = matchKeyword(tokenizer, "inputs", TOKEN_INPUTS);
+          break;
+        default:
+          token = matchIdentifier(tokenizer);
+          break;
+        }
+        break;
+      }
+	  case 's':
+          token = matchKeyword(tokenizer, "signals", TOKEN_SIGNALS);
+          break;
       default: {
         token = matchIdentifier(tokenizer);
         break;
@@ -208,19 +243,32 @@ Token GetToken(Tokenizer *tokenizer) {
 
       return token;
     } else if (isNumeric(*s)) {
-      char *start = s;
+      char *end = s;
       Token token;
 
-      while (isNumeric(*(s++)))
+      while (isNumeric(peek(end++)))
         ;
 
-      if (s - start > MAX_IDENTIFIER_LEN) {
-        printf(
-            "[Token Error Line %u] Number exceeded maximum length of 4 digits",
-            Line);
-        token = (Token){.type = TOKEN_ERROR, .line = Line};
+      if (end - s > MAX_NUM_LENGTH) {
+        fprintf(stderr,
+                "[Token Error Line %u] Number of length %lu exceeded maximum "
+                "length of %u digits.\n",
+                Line, end - tokenizer->cur, MAX_NUM_LENGTH);
+
+        tokenizer->cur = end;
+        return (Token){.type = TOKEN_ERROR, .line = Line, .data = {.num = 0}};
       }
 
+      char buf[MAX_NUM_LENGTH + 1] = {'\0'};
+      strncpy(buf, s, end - s);
+
+      token = (Token){
+          .line = Line,
+          .type = TOKEN_NUMBER,
+          .data = {.num = atoi(buf)},
+      };
+
+      tokenizer->cur = end;
       return token;
     } else {
       char c = *tokenizer->cur++;
@@ -250,10 +298,18 @@ Token GetToken(Tokenizer *tokenizer) {
           tokenizer->cur++;
 
         return GetToken(tokenizer);
+      case '=':
+        token = (Token){.type = TOKEN_EQUAL};
+        break;
+      case '\n':
+        Line++;
+        tokenizer->cur++;
+
+        return GetToken(tokenizer);
       default: {
         fprintf(stderr, "[Token Error Line %u] Could not parse token '%c'.\n",
                 Line, c);
-        token = (Token){.type = TOKEN_ERROR};
+        token = (Token){.type = TOKEN_ERROR, .line = Line, .data = {.num = 0}};
         break;
       }
       }
@@ -280,7 +336,7 @@ void PrintToken(Token token) {
   }
 }
 
-Identifier GetTokenStringFromId(uint8_t id) {
+Identifier GetIdentifierStringFromId(uint8_t id) {
   if (id >= NextIdentifierIndex) {
     fprintf(stderr,
             "[Token Error Line %u] Attempting to retrieve identifier from id "
@@ -293,7 +349,7 @@ Identifier GetTokenStringFromId(uint8_t id) {
   return IdentifierTable[id];
 }
 
-Identifier GetTokenStringFromToken(Token token) {
+Identifier GetIdentifierStringFromToken(Token token) {
   if (token.type != TOKEN_IDENTIFIER) {
     fprintf(stderr,
             "[Token Error Line %u] Token of type '%u' is not an identifier.\n",
@@ -301,5 +357,12 @@ Identifier GetTokenStringFromToken(Token token) {
     return NULL_IDENTIFIER;
   }
 
-  return GetTokenStringFromId(token.data.id);
+  return GetIdentifierStringFromId(token.data.id);
+}
+
+const char *GetTokenString(TokenType type) {
+  if (type > TOKEN_ERROR)
+    return TokenStringMap[UNKNOWN_TOKEN_INDEX];
+
+  return TokenStringMap[type];
 }

@@ -1,15 +1,20 @@
-#include "Token.h"
+#include "ConfigParser.h"
 
 #include <stdlib.h>
 #include <stdio.h>
 
 int main() {
-	char* str = "if I can't talk # Here is a sneaky comment, \nhere are my tokens;";
+	char* str = " { address_len = 4; output_width = 1; op_len = 3; inputs = interupt:3; signals = pc_we:0; iter_len = 3 }";
 
-	Tokenizer tokenizer = CreateTokenizer(str);
-	Token token;
+	Parser p = CreateParser(str);
+	Config cfg = ParseConfig(&p);
 
-	while ((token = GetToken(&tokenizer)).type != TOKEN_EOF) {
-		PrintToken(token);
-	}
+	PrintConfig(cfg);
+	
+	// Tokenizer tkr = CreateTokenizer(str);
+	// Token tkn;
+	//
+	// while ((tkn = GetToken(&tkr)).type != TOKEN_EOF) {
+	// 	PrintToken(tkn);
+	// }
 }

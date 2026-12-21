@@ -2,7 +2,9 @@
 #define CONFIG_PARSER_H_
 
 #include <stdint.h>
+#include <stdlib.h>
 
+#include "Parser.h"
 #include "Token.h"
 
 #define MAX_IDENTIFIER_COUNT 256
@@ -23,13 +25,18 @@ typedef struct {
   uint8_t opLen;
   uint8_t iterLen;
 
+  size_t inputCount;
   Input
       inputs[MAX_IDENTIFIER_COUNT]; // Both contain the identifier and bit index
+
+  size_t signalCount;
   Signal signals[MAX_IDENTIFIER_COUNT];
 
   bool isError;
 } Config;
 
-Config ParseConfig(const char* source);
+Config ParseConfig(Parser *parser);
+
+void PrintConfig(Config config);
 
 #endif

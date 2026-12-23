@@ -29,7 +29,7 @@ Token Iterate(Parser *parser) {
 Token Consume(Parser *parser, TokenType expected) {
   if (parser->nextToken.type != expected) {
     fprintf(stderr, "[Parser Error Line %u] Expected '%s'.\n",
-            parser->nextToken.line, GetTokenString(parser->nextToken.type));
+            parser->nextToken.line, GetTokenString(expected));
 	parser->isError = true;
   }
 

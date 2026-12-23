@@ -44,8 +44,8 @@ A `.mcgr` file is parsed with the information from two blocks: the `config`
 block, and the `routines` block. The `config` block should contain the following
 information:
 
-- `address_len`: The length (in bytes) of the addressing width.
-- `output_width`: The length (in bytes) of the output width. Could be different
+- `address_len`: The length (in bits) of the addressing width.
+- `output_width`: The length (in bits) of the output width. Could be different
   than 1 byte if you have more than 8 control signals. Instructions are placed
   in LSB order for writing to ROMs.
 - `op_len`: Determines the maximum number of routines you can have. This number
@@ -157,8 +157,8 @@ macros {
 }
 
 config {
-    address_len = 1;
-    output_width = 1;
+    address_len = 8;
+    output_width = 8;
     op_len = 3;
     inputs = interupt:3;
     signals = pc_we:0 reg_we:1 reg_sel:2 accum_we

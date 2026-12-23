@@ -6,6 +6,16 @@
 
 #include "Parser.h"
 
+#define NULL_INPUT                                                             \
+  (Input) {                                                                    \
+    .bitIndex = 0, .identifier = {.location = NULL, .len = 0 }                 \
+  }
+
+#define NULL_SIGNAL                                                            \
+  (Signal) {                                                                   \
+    .bitIndex = 0, .identifier = {.location = NULL, .len = 0 }                 \
+  }
+
 static uint8_t ParseAssignment(Parser *parser) {
   Consume(parser, TOKEN_EQUAL);
 
@@ -155,6 +165,28 @@ Config ParseConfig(Parser *parser) {
   Consume(parser, TOKEN_CLOSE_BRACE);
 
   return config;
+}
+
+Input GetInput(Config config, Identifier identifier) {
+  for (int i = 0; i < config.inputCount; i++) {
+    size_t cmpSize = identifier.len > config.inputs[i].identifier.len;
+    if (strncmp(config.inputs[i].identifier.location, identifier.location,
+                cmpSize) == 0)
+      return config.inputs[i];
+  }
+
+  return NULL_INPUT;
+}
+
+Signal GetSignal(Config config, Identifier identifier) {
+  for (int i = 0; i < config.signalCount; i++) {
+    size_t cmpSize = identifier.len > config.signals[i].identifier.len;
+    if (strncmp(config.signals[i].identifier.location, identifier.location,
+                cmpSize) == 0)
+      return config.signals[i];
+  }
+
+  return NULL_SIGNAL;
 }
 
 void PrintConfig(Config config) {

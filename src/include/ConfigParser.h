@@ -37,6 +37,10 @@ typedef struct {
 
 Config ParseConfig(Parser *parser);
 
+Input GetInput(Config config, Identifier identifier);
+
+Signal GetSignal(Config config, Identifier identifier);
+
 void PrintConfig(Config config);
 
 #endif

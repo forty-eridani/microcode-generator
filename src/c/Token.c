@@ -84,7 +84,8 @@ static Token matchKeyword(Tokenizer *tokenizer, const char *keywordEnd,
 
   size_t len = end - tokenizer->cur;
 
-  if (strncmp(tokenizer->cur, keywordEnd, len) == 0) {
+  if (len == strlen(keywordEnd) &&
+      strncmp(tokenizer->cur, keywordEnd, len) == 0) {
     tokenizer->cur = end;
     return (Token){.type = type, .line = Line};
   } else {
@@ -94,8 +95,7 @@ static Token matchKeyword(Tokenizer *tokenizer, const char *keywordEnd,
 
       fprintf(stderr,
               "[Token Error Line %u] Identifier '%s' exceeds maximum "
-              "identifier amount "
-              "of 256.",
+              "identifier amount of 256.",
               Line, buf);
 
       tokenizer->cur = end;
@@ -232,9 +232,9 @@ Token GetToken(Tokenizer *tokenizer) {
         }
         break;
       }
-	  case 's':
-          token = matchKeyword(tokenizer, "signals", TOKEN_SIGNALS);
-          break;
+      case 's':
+        token = matchKeyword(tokenizer, "signals", TOKEN_SIGNALS);
+        break;
       default: {
         token = matchIdentifier(tokenizer);
         break;
@@ -271,7 +271,7 @@ Token GetToken(Tokenizer *tokenizer) {
       tokenizer->cur = end;
       return token;
     } else {
-      char c = *tokenizer->cur++;
+      char c = *(tokenizer->cur++);
       Token token;
 
       switch (c) {

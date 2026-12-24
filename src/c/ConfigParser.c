@@ -1,5 +1,6 @@
 #include "ConfigParser.h"
 
+#include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -16,15 +17,24 @@
     .bitIndex = 0, .identifier = {.location = NULL, .len = 0 }                 \
   }
 
-static uint8_t ParseAssignment(Parser *parser) {
-  Consume(parser, TOKEN_EQUAL);
+// Returns true if there was an error
+static bool parseAssignment(Parser *parser, uint8_t *num) {
+  assert(parser);
 
-  Token number = Consume(parser, TOKEN_NUMBER);
-  return number.data.num;
+  Token number;
+  if (Consume(parser, TOKEN_EQUAL, SYNC_SEMICOLON, &number)) {
+    return true;
+  }
+
+  if (Consume(parser, TOKEN_NUMBER, SYNC_SEMICOLON, &number)) {
+    return true;
+  }
+
+  *num = number.data.num;
+  return false;
 }
 
 Config ParseConfig(Parser *parser) {
-  Consume(parser, TOKEN_OPEN_BRACE);
 
   bool filledAddressLen = false;
   bool filledOutputWidth = false;
@@ -34,101 +44,117 @@ Config ParseConfig(Parser *parser) {
   bool filledIterLen = false;
 
   Config config;
+  config.inputCount = 0;
+  config.signalCount = 0;
+
+  Token token;
+
+  if (Consume(parser, TOKEN_OPEN_BRACE, SYNC_CLOSE_BRACE, &token)) {
+    return config;
+  }
 
   while (Peek(parser).type != TOKEN_CLOSE_BRACE) {
-    Token token = Iterate(parser);
+    PrintToken(Peek(parser));
+    do {
+      if (Peek(parser).type == TOKEN_ADDRESS_LEN) {
+        if (Iterate(parser, SYNC_SEMICOLON, NULL))
+          break;
 
-    if (token.type == TOKEN_ADDRESS_LEN) {
-      if (filledAddressLen) {
-        fprintf(stderr,
-                "[Config Warning Line %u] Duplicate 'address_len' parameter, "
-                "using last one.\n",
-                token.line);
-      }
+        uint8_t num;
+        if (parseAssignment(parser, &num))
+          break;
 
-      config.addressLen = ParseAssignment(parser);
-      filledAddressLen = true;
-    } else if (token.type == TOKEN_OUTPUT_WIDTH) {
-      if (filledOutputWidth) {
-        fprintf(stderr,
-                "[Config Warning Line %u] Duplicate 'output_width' parameter, "
-                "using last one.\n",
-                token.line);
-      }
+        config.addressLen = num;
+        filledAddressLen = true;
+      } else if (Peek(parser).type == TOKEN_OUTPUT_WIDTH) {
+        if (Iterate(parser, SYNC_SEMICOLON, NULL))
+          break;
 
-      config.outputWidth = ParseAssignment(parser);
-      filledOutputWidth = true;
-    } else if (token.type == TOKEN_OP_LEN) {
-      if (filledOpLen) {
-        fprintf(stderr,
-                "[Config Warning Line %u] Duplicate 'op_len' parameter, "
-                "using last one.\n",
-                token.line);
-      }
+        uint8_t num;
+        if (parseAssignment(parser, &num))
+          break;
 
-      config.opLen = ParseAssignment(parser);
-      filledOpLen = true;
-    } else if (token.type == TOKEN_INPUTS) {
-      config.inputCount = 0;
-      if (filledInputs) {
-        fprintf(stderr,
-                "[Config Warning Line %u] Duplicate 'inputs' parameter, "
-                "using last one.\n",
-                token.line);
-      }
+        config.outputWidth = num;
+        filledOutputWidth = true;
+      } else if (Peek(parser).type == TOKEN_OP_LEN) {
+        if (Iterate(parser, SYNC_SEMICOLON, NULL))
+          break;
 
-      Consume(parser, TOKEN_EQUAL);
+        uint8_t num;
+        if (parseAssignment(parser, &num))
+          break;
 
-      while (Peek(parser).type != TOKEN_SEMICOLON) {
-        Token inputIdentifier = Consume(parser, TOKEN_IDENTIFIER);
-        Consume(parser, TOKEN_COLON);
-        Token bitIndex = Consume(parser, TOKEN_NUMBER);
+        config.opLen = num;
+        filledOpLen = true;
+      } else if (Peek(parser).type == TOKEN_INPUTS) {
+        if (Iterate(parser, SYNC_SEMICOLON, NULL))
+          break;
 
-        if (inputIdentifier.type != TOKEN_ERROR &&
-            bitIndex.type != TOKEN_ERROR) {
-          config.inputs[config.inputCount++] = (Input){
-              .bitIndex = bitIndex.data.num,
-              .identifier = GetIdentifierStringFromToken(inputIdentifier)};
+        if (Consume(parser, TOKEN_EQUAL, SYNC_SEMICOLON, &token))
+          break;
+
+        while (Peek(parser).type == TOKEN_IDENTIFIER) {
+          do {
+            if (Consume(parser, TOKEN_IDENTIFIER, SYNC_IDENTIFIER, &token))
+              break;
+
+            Identifier identifier = GetIdentifierStringFromToken(token);
+
+            if (Consume(parser, TOKEN_COLON, SYNC_IDENTIFIER, &token))
+              break;
+
+            if (Consume(parser, TOKEN_NUMBER, SYNC_IDENTIFIER, &token))
+              break;
+
+            config.inputs[config.inputCount++] =
+                (Input){.identifier = identifier, .bitIndex = token.data.num};
+          } while (false);
         }
-      }
 
-      filledInputs = true;
-    } else if (token.type == TOKEN_SIGNALS) {
-      config.signalCount = 0;
-      if (filledSignals) {
-        fprintf(stderr,
-                "[Config Warning Line %u] Duplicate 'signals' parameter, "
-                "using latest one.\n",
-                token.line);
-      }
+        filledInputs = true;
+      } else if (Peek(parser).type == TOKEN_SIGNALS) {
+        if (Iterate(parser, SYNC_SEMICOLON, NULL))
+          break;
 
-      Consume(parser, TOKEN_EQUAL);
+        if (Consume(parser, TOKEN_EQUAL, SYNC_SEMICOLON, &token))
+          break;
 
-      while (Peek(parser).type != TOKEN_SEMICOLON) {
-        Token signalIdentifier = Consume(parser, TOKEN_IDENTIFIER);
-        Consume(parser, TOKEN_COLON);
-        Token bitIndex = Consume(parser, TOKEN_NUMBER);
+        while (Peek(parser).type == TOKEN_IDENTIFIER) {
+          do {
+            if (Consume(parser, TOKEN_IDENTIFIER, SYNC_IDENTIFIER, &token))
+              break;
 
-        if (signalIdentifier.type != TOKEN_ERROR &&
-            bitIndex.type != TOKEN_ERROR) {
-          config.signals[config.signalCount++] = (Signal){
-              .bitIndex = bitIndex.data.num,
-              .identifier = GetIdentifierStringFromToken(signalIdentifier)};
+            Identifier identifier = GetIdentifierStringFromToken(token);
+
+            if (Consume(parser, TOKEN_COLON, SYNC_IDENTIFIER, &token))
+              break;
+
+            if (Consume(parser, TOKEN_NUMBER, SYNC_IDENTIFIER, &token))
+              break;
+
+            config.signals[config.signalCount++] =
+                (Signal){.identifier = identifier, .bitIndex = token.data.num};
+          } while (false);
         }
+        filledSignals = true;
+      } else if (Peek(parser).type == TOKEN_ITER_LEN) {
+        if (Iterate(parser, SYNC_SEMICOLON, NULL))
+          break;
+
+        uint8_t num;
+        if (parseAssignment(parser, &num))
+          break;
+
+        config.iterLen = num;
+        filledIterLen = true;
+      } else {
+        fprintf(stderr, "[Config Error Line %u] Expected config parameterr.\n",
+                Peek(parser).line);
+        Syncronize(parser, SYNC_SEMICOLON);
       }
 
-      filledSignals = true;
-    } else if (token.type == TOKEN_ITER_LEN) {
-      if (filledIterLen) {
-        fprintf(stderr,
-                "[Config Warning Line %u] Duplicate 'iter_len' parameter, "
-                "using latest one.\n",
-                token.line);
-      }
-
-      config.iterLen = ParseAssignment(parser);
-      filledIterLen = true;
-    }
+      Consume(parser, TOKEN_SEMICOLON, SYNC_SEMICOLON, NULL);
+    } while (false);
   }
 
   char missingParameters[128] = {'\0'};
@@ -155,14 +181,14 @@ Config ParseConfig(Parser *parser) {
     strcat(missingParameters, "'iter_len' ");
   }
 
-  if (missingConfig) {
+  if (missingConfig && !parser->isError) {
     fprintf(stderr,
             "[Config Error] Config does not contain these parameters: %s.\n",
             missingParameters);
     parser->isError = true;
   }
 
-  Consume(parser, TOKEN_CLOSE_BRACE);
+  Consume(parser, TOKEN_CLOSE_BRACE, SYNC_CLOSE_BRACE, NULL);
 
   return config;
 }

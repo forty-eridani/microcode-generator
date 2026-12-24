@@ -1,18 +1,31 @@
 #include "ConfigParser.h"
-#include "RoutinesParser.h"
+
+#include <stdio.h>
+#include <string.h>
 
 int main() {
-  char *str =
-      " { address_len = 4; output_width = 1; op_len = 3; inputs = interupt:3 "
-      "reg_we:2; signals = pc_we:0; iter_len = 3 } \n { op 1 { pc_we:0; } }";
+  char *str = "{ address_len = 4; output_width = 1; op_len = 3; inputs = "
+              "interupt:3; signals = doo:3 iter_len = 3; } ";
 
   Parser p = CreateParser(str);
-  Config cfg = ParseConfig(&p);
+  Config config = ParseConfig(&p);
 
-  PrintConfig(cfg);
+  PrintConfig(config);
 
-  HexData data = GetHexData(&p, cfg);
-  FreeHexData(&data);
+  //  Parser p = CreateParser(str);
+  //  Token token = Peek(&p);
+  //
+  //  int i = 0;
+  //  while (token.type != TOKEN_EOF) {
+  //    if (i % 4 != 0) {
+  //      Iterate(&p, SYNC_SEMICOLON, &token);
+  //    } else {
+  //      Consume(&p, TOKEN_SEMICOLON, SYNC_SEMICOLON, &token);
+  //    }
+  //
+  //    PrintToken(token);
+  // i++;
+  //  }
 
   // Tokenizer tkr = CreateTokenizer(str);
   // Token tkn;

@@ -3,6 +3,13 @@
 
 #include "Token.h"
 
+typedef enum {
+  SYNC_SEMICOLON,
+  SYNC_CLOSE_BRACE,
+  SYNC_IDENTIFIER,
+  NO_SYNC,
+} SyncToken;
+
 typedef struct {
   Tokenizer tokenizer;
   Token curToken;
@@ -10,15 +17,16 @@ typedef struct {
   bool isError;
 } Parser;
 
-// On initialization, `curToken` is undefined
+void Syncronize(Parser* parser, SyncToken syncToken);
+
+// On initialization `curToken` is undefined
 Parser CreateParser(char *source);
 
 Token Peek(Parser *parser);
 
-Token GetCurrent(Parser *parser);
+bool Iterate(Parser *parser, SyncToken syncType, Token *token);
 
-Token Iterate(Parser *parser);
-
-Token Consume(Parser *parser, TokenType expected);
+bool Consume(Parser *parser, TokenType expected, SyncToken syncType,
+             Token *token);
 
 #endif

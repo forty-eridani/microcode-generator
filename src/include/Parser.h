@@ -4,10 +4,10 @@
 #include "Token.h"
 
 typedef enum {
-  SYNC_SEMICOLON,
-  SYNC_CLOSE_BRACE,
-  SYNC_IDENTIFIER,
-  NO_SYNC,
+  SYNC_IDENTIFIER = 0,
+  SYNC_SEMICOLON = 1,
+  SYNC_CLOSE_BRACE = 2,
+  NO_SYNC = 3,
 } SyncToken;
 
 typedef struct {
@@ -17,16 +17,16 @@ typedef struct {
   bool isError;
 } Parser;
 
-void Syncronize(Parser* parser, SyncToken syncToken);
+void Syncronize(Parser *parser, SyncToken syncToken);
 
 // On initialization `curToken` is undefined
 Parser CreateParser(char *source);
 
 Token Peek(Parser *parser);
 
-bool Iterate(Parser *parser, SyncToken syncType, Token *token);
+bool Iterate(Parser *parser, SyncToken syncToken, Token *token);
 
-bool Consume(Parser *parser, TokenType expected, SyncToken syncType,
+bool Consume(Parser *parser, TokenType tokenType, SyncToken syncToken,
              Token *token);
 
 #endif

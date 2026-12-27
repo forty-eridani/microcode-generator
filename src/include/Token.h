@@ -36,6 +36,9 @@ typedef enum {
   TOKEN_SIGNALS,
   TOKEN_ITER_LEN,
 
+  // For signaling when using tokens, can never really be used
+  TOKEN_SENTINEL,
+
   // End/Error token
   TOKEN_EOF,
   TOKEN_ERROR,
@@ -57,15 +60,15 @@ typedef struct {
 } Identifier;
 
 typedef struct {
-	const char* source;
-	char* cur;
+  const char *source;
+  char *cur;
 } Tokenizer;
 
-Tokenizer CreateTokenizer(char* source);
+Tokenizer CreateTokenizer(char *source);
 
 // Start is the start of the string, and will be set to point to the first
 // character of the string to be processed
-Token GetToken(Tokenizer* tokenizer);
+Token GetToken(Tokenizer *tokenizer);
 
 // Prints the token to stdout
 void PrintToken(Token token);
@@ -80,6 +83,6 @@ Identifier GetIdentifierStringFromId(uint8_t id);
 Identifier GetIdentifierStringFromToken(Token token);
 
 // Returns the token as a string
-const char* GetTokenString(TokenType type);
+const char *GetTokenString(TokenType type);
 
 #endif

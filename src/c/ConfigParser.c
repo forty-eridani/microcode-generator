@@ -53,8 +53,8 @@ Config ParseConfig(Parser *parser) {
     return config;
   }
 
-  while (Peek(parser).type != TOKEN_CLOSE_BRACE) {
-    PrintToken(Peek(parser));
+  while (Peek(parser).type != TOKEN_EOF &&
+         Peek(parser).type != TOKEN_CLOSE_BRACE) {
     do {
       if (Peek(parser).type == TOKEN_ADDRESS_LEN) {
         if (Iterate(parser, SYNC_SEMICOLON, NULL))
@@ -148,11 +148,12 @@ Config ParseConfig(Parser *parser) {
         config.iterLen = num;
         filledIterLen = true;
       } else {
-        fprintf(stderr, "[Config Error Line %u] Expected config parameterr.\n",
-                Peek(parser).line);
+        fprintf(stderr,
+                "[Config Error Line %u] Expected config parameter, got %s "
+                "instead.\n",
+                Peek(parser).line, GetTokenString(Peek(parser).type));
         Syncronize(parser, SYNC_SEMICOLON);
       }
-
       Consume(parser, TOKEN_SEMICOLON, SYNC_SEMICOLON, NULL);
     } while (false);
   }

@@ -6,21 +6,38 @@
 #define ERROR_TOKEN                                                            \
   (Token) { .type = TOKEN_ERROR }
 
-static const TokenType SyncMap[NO_SYNC] = {
+static const TokenType SyncMap[] = {
     [SYNC_SEMICOLON] = TOKEN_SEMICOLON,
     [SYNC_CLOSE_BRACE] = TOKEN_CLOSE_BRACE,
     [SYNC_IDENTIFIER] = TOKEN_IDENTIFIER,
 };
 
+static int getTokenRank(TokenType type) {
+  switch (type) {
+  case TOKEN_IDENTIFIER:
+    return 0;
+  case TOKEN_SEMICOLON:
+    return 1;
+  case TOKEN_CLOSE_BRACE:
+    return 2;
+  default:
+    return -1;
+  }
+}
+
 void Syncronize(Parser *parser, SyncToken syncToken) {
-  assert(syncToken >= SYNC_SEMICOLON && syncToken <= SYNC_IDENTIFIER);
+  assert(syncToken >= SYNC_IDENTIFIER && syncToken <= SYNC_CLOSE_BRACE);
 
-  TokenType syncTo = SyncMap[syncToken];
+  while (getTokenRank(Peek(parser).type) < (int)syncToken &&
+         Peek(parser).type != TOKEN_EOF) {
+    Iterate(parser, NO_SYNC, NULL);
+  }
 
-  Token token;
-  Iterate(parser, NO_SYNC, &token);
-  while (token.type != syncTo && token.type != TOKEN_EOF)
-    Iterate(parser, NO_SYNC, &token);
+  if (Peek(parser).type == SyncMap[syncToken]) {
+    Iterate(parser, NO_SYNC, NULL);
+  }
+
+  int x;
 }
 
 Parser CreateParser(char *source) {
@@ -44,14 +61,14 @@ Token Peek(Parser *parser) {
   return parser->nextToken;
 }
 
-bool Iterate(Parser *parser, SyncToken syncType, Token *token) {
+bool Iterate(Parser *parser, SyncToken syncToken, Token *token) {
   assert(parser);
 
   parser->curToken = parser->nextToken;
   parser->nextToken = GetToken(&parser->tokenizer);
 
-  if (parser->nextToken.type == TOKEN_ERROR && syncType != NO_SYNC) {
-    Syncronize(parser, syncType);
+  if (parser->nextToken.type == TOKEN_ERROR && syncToken != NO_SYNC) {
+    Syncronize(parser, syncToken);
     parser->isError = true;
 
     return true;
@@ -63,7 +80,7 @@ bool Iterate(Parser *parser, SyncToken syncType, Token *token) {
   return false;
 }
 
-bool Consume(Parser *parser, TokenType expected, SyncToken syncType,
+bool Consume(Parser *parser, TokenType expected, SyncToken syncToken,
              Token *token) {
   assert(parser);
 
@@ -72,7 +89,7 @@ bool Consume(Parser *parser, TokenType expected, SyncToken syncType,
             parser->nextToken.line, GetTokenString(expected));
 
     parser->isError = true;
-    Syncronize(parser, syncType);
+    Syncronize(parser, syncToken);
 
     if (parser->nextToken.type == TOKEN_EOF && token)
       token->type = TOKEN_EOF;
@@ -80,5 +97,5 @@ bool Consume(Parser *parser, TokenType expected, SyncToken syncType,
     return true;
   }
 
-  return Iterate(parser, syncType, token);
+  return Iterate(parser, syncToken, token);
 }

@@ -366,3 +366,11 @@ const char *GetTokenString(TokenType type) {
 
   return TokenStringMap[type];
 }
+
+bool CopyIdentifierString(char *dest, Identifier identifier) {
+  if (identifier.location == NULL)
+    return true; // uh oh
+
+  strncpy(dest, identifier.location, identifier.len);
+  return true;
+}

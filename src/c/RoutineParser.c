@@ -4,6 +4,19 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+struct SignalContext {
+  uint32_t loopBits;          // Must be looped over
+  uint32_t constantBits;      // Typically from an if block
+  uint32_t constantBitStates; // State of the signals from the if block
+  uint32_t prefix;            // Typically the op
+};
+
+#define EMPTY_CONTEXT                                                          \
+  (struct SignalContext) {                                                     \
+    .activeSignals = 0, .constantSignals = 0, .constantSignalStates = 0,       \
+    .prefix = 0                                                                \
+  }
+
 static int ipow(int base, int exp) {
   int result = 1;
   for (int i = 0; i < exp; i++) {
@@ -13,88 +26,234 @@ static int ipow(int base, int exp) {
   return result;
 }
 
-static bool consumeState(Parser *parser) {
-  TokenType type = Peek(parser).type;
+static bool isNullSignal(Signal signal) {
+  return signal.identifier.location == NULL;
+}
 
-  if (type == TOKEN_NUMBER) {
-    Token number = Iterate(parser);
-    return number.data.num == 1;
-  } else if (type == TOKEN_ON) {
-    Iterate(parser);
-    return true;
-  } else if (type == TOKEN_OFF) {
-    Iterate(parser);
+static bool parseBoolean(Parser *parser, bool *boolean) {
+  if (Peek(parser).type == TOKEN_NUMBER) {
+    Token num;
+    if (Iterate(parser, SYNC_IDENTIFIER, false, &num))
+      return true;
+
+    if (num.data.num == 0) {
+      *boolean = false;
+      return false;
+    } else if (num.data.num == 1) {
+      *boolean = true;
+      return false;
+    } else {
+      fprintf(stderr,
+              "[Routine Parser Line %u] '%u' is not a valid signal state.\n",
+              num.line, num.data.num);
+      return true;
+    }
+  } else if (Peek(parser).type == TOKEN_ON) {
+    if (Iterate(parser, SYNC_IDENTIFIER, false, NULL))
+      return true;
+
+    *boolean = true;
+    return false;
+  } else if (Peek(parser).type == TOKEN_OFF) {
+    if (Iterate(parser, SYNC_IDENTIFIER, false, NULL))
+      return true;
+
+    *boolean = false;
+    return false;
+  } else {
+    fprintf(stderr, "Cannot process '%s' as signal state.\n",
+            GetTokenString(Peek(parser).type));
+
+    Syncronize(parser, SYNC_IDENTIFIER, false);
     return false;
   }
 
   return false;
 }
 
-static RawSignal getBaseSignal(Config config, uint8_t op, uint8_t iteration) {
-  uint32_t opMask = ~(UINT32_MAX >> config.opLen);
-  uint32_t iterationMask = (UINT32_MAX >> (32 - config.iterLen))
-                           << (32 - config.outputWidth);
-
-  uint32_t mask = opMask | iterationMask;
-
-  uint32_t transformedInput =
-      ((uint32_t)op << (32 - config.opLen)) |
-      ((uint32_t)iteration << (32 - config.outputWidth));
-
-  return mask & transformedInput;
+static uint32_t getOpMask(Config config) {
+  return (ipow(2, config.opLen) - 1) << (config.addressLen - config.opLen);
 }
 
-static RawSignal getIndividualSignal(uint8_t index, bool state) {
-  return (state ? 1 : 0) << (31 - index);
-}
+static uint32_t getInputMask(Config config) {
+  uint32_t mask = 0;
 
-static RawSignal parseInstruction(Parser *parser, Config config) {
-  RawSignal signal = 0;
-  while (Peek(parser).type != TOKEN_SEMICOLON) {
-    Token identifier = Consume(parser, TOKEN_IDENTIFIER);
-    Consume(parser, TOKEN_COLON);
-    bool state = consumeState(parser);
-
-    uint8_t index =
-        GetSignal(config, GetIdentifierStringFromToken(identifier)).bitIndex;
-    signal |= getIndividualSignal(index, state);
+  for (int i = 0; i < config.inputCount; i++) {
+    mask |= (1 << config.inputs[i].bitIndex);
   }
 
-  Consume(parser, TOKEN_SEMICOLON);
-
-  return signal;
+  return mask;
 }
 
-static void loopOverSignals(HexData* hexData, uint32_t loopSignals) {
+// LSB first
+static void writeSingleSignal(RawSignal signal, RawInput address, HexData data,
+                              Config config) {
+  uint32_t trueIndex = data.width * address;
 
+  for (int i = 0; i < data.width; i++) {
+    data.bytes[i + trueIndex] = (uint8_t)(signal >> (i * 8));
+  }
+}
+
+static uint32_t maskNumber(uint32_t mask, uint32_t num) {
+  uint32_t result = 0;
+  for (int i = 0; i < 32; i++) {
+    uint32_t curMask = mask >> i;
+
+    if (curMask % 2 == 1) {
+      result |= (num & 1) << i;
+      num >>= 1;
+    }
+  }
+
+  return result;
+}
+
+static uint8_t getOneCount(uint32_t num) {
+  uint8_t result = 0;
+
+  for (int i = 0; i < 32; i++) {
+    result += num % 2 == 1 ? 1 : 0;
+    num >>= 1;
+  }
+
+  return result;
+}
+
+static void writeSignal(RawSignal signal, uint32_t iteration,
+                        struct SignalContext context, HexData data,
+                        Config config) {
+  uint32_t baseInput = context.prefix | context.constantBitStates | iteration;
+
+  for (uint32_t i = 0;
+       i < ipow(2, getOneCount(context.loopBits | config.emtpyInputs)); i++) {
+    uint32_t curInput =
+        baseInput | maskNumber(context.loopBits | config.emtpyInputs, i);
+    writeSingleSignal(signal, curInput, data, config);
+  }
+}
+
+static void parseStatement(Parser *parser, Config config,
+                           struct SignalContext context, HexData data,
+                           uint32_t *iteration) {
+  if (Peek(parser).type == TOKEN_IDENTIFIER) {
+
+    RawSignal instruction = 0;
+    uint32_t setSignals = 0;
+    while (GetTokenRank(Peek(parser).type) < GetTokenRank(TOKEN_SEMICOLON)) {
+      do {
+        Token identifierToken;
+        if (Consume(parser, TOKEN_IDENTIFIER, SYNC_IDENTIFIER,
+                    &identifierToken))
+          break;
+
+        Identifier identifier = GetIdentifierStringFromToken(identifierToken);
+
+        if (Consume(parser, TOKEN_COLON, SYNC_IDENTIFIER, NULL))
+          break;
+
+        bool state;
+        if (parseBoolean(parser, &state))
+          break;
+
+        Signal signal =
+            GetSignal(config, GetIdentifierStringFromToken(identifierToken));
+
+        char signalString[256] = {'\0'};
+        CopyIdentifierString(signalString, identifier);
+
+        if (isNullSignal(signal)) {
+          fprintf(stderr, "[Routine Error Line %u] Unknown signal '%s'.\n",
+                  identifierToken.line, signalString);
+          parser->isError = true;
+
+          break;
+        }
+
+        if ((setSignals >> signal.bitIndex) % 2 != 0) {
+          fprintf(stderr, "[Routine Error Line %u] Already set signal '%s'.\n",
+                  identifierToken.line, signalString);
+
+          parser->isError = true;
+          break;
+        }
+
+        instruction |= (state ? 1 : 0) << signal.bitIndex;
+        setSignals |= 1 << signal.bitIndex;
+
+        writeSignal(instruction, *iteration, context, data, config);
+        *iteration += 1;
+      } while (false);
+    }
+
+    Consume(parser, TOKEN_SEMICOLON, SYNC_SEMICOLON, NULL);
+
+  } else if (Peek(parser).type == TOKEN_IF) {
+
+  } else {
+    Syncronize(parser, SYNC_CLOSE_BRACE, false);
+  }
 }
 
 HexData GetHexData(Parser *parser, Config config) {
-  size_t hexLen =
-      ipow(2, config.addressLen) * ceil((double)config.outputWidth / 8.0);
+  HexData data;
+  data.width = ceil((double)config.outputWidth / 8.0);
+  data.addresses = ipow(2, config.addressLen);
+  data.len = data.addresses * data.width;
+  data.bytes = calloc(sizeof(uint8_t), data.len);
 
-  HexData data = {.addresses = ipow(2, config.addressLen),
-                  .width = ceil((double)config.outputWidth / 8.0),
-                  .bytes = calloc(sizeof(uint8_t), hexLen),
-                  .len = hexLen};
+  if (Consume(parser, TOKEN_OPEN_BRACE, SYNC_CLOSE_BRACE, NULL))
+    return data;
 
-  Consume(parser, TOKEN_OPEN_BRACE);
+  while (Peek(parser).type != TOKEN_EOF &&
+         Peek(parser).type != TOKEN_CLOSE_BRACE) {
 
-  while (Peek(parser).type == TOKEN_OP) {
-    Consume(parser, TOKEN_OP); // Technically consume not necessary
+    do {
+      if (Peek(parser).type == TOKEN_OP) {
+        if (Consume(parser, TOKEN_OP, SYNC_CLOSE_BRACE, NULL))
+          break;
 
-    Token op = Consume(parser, TOKEN_NUMBER);
+        Token num;
 
-    Consume(parser, TOKEN_OPEN_BRACE);
+        if (Consume(parser, TOKEN_NUMBER, SYNC_CLOSE_BRACE, &num))
+          break;
 
-    while (Peek(parser).type != TOKEN_CLOSE_BRACE) {
-      parseInstruction(parser, config);
-    }
+        if (num.data.num >= ipow(2, config.opLen)) {
+          fprintf(stderr,
+                  "[Routine Error Line %u] Operator value '%u' exceeds maximum "
+                  "operator value '%u'.\n",
+                  num.line, num.data.num, ipow(2, config.opLen) - 1);
+          parser->isError = true;
+          break;
+        }
 
-    Consume(parser, TOKEN_CLOSE_BRACE);
+        // Top level context
+        struct SignalContext context = {
+            .prefix = maskNumber(getOpMask(config), num.data.num),
+            .loopBits = getInputMask(config),
+            .constantBits = 0,
+            .constantBitStates = 0,
+        };
+
+        if (Consume(parser, TOKEN_OPEN_BRACE, SYNC_CLOSE_BRACE, NULL))
+          break;
+
+        uint32_t it;
+        while (Peek(parser).type == TOKEN_IDENTIFIER)
+          parseStatement(parser, config, context, data, &it);
+
+        if (Consume(parser, TOKEN_CLOSE_BRACE, SYNC_CLOSE_BRACE, NULL))
+          break;
+      } else if (Peek(parser).type == TOKEN_IF) {
+
+      } else {
+        printf("[Routine Error Line %u] Unexpected token '%s'.\n",
+               Peek(parser).line, GetTokenString(Peek(parser).type));
+        Syncronize(parser, SYNC_CLOSE_BRACE, false);
+        break;
+      }
+    } while (false);
   }
-
-  Consume(parser, TOKEN_CLOSE_BRACE);
 
   return data;
 }

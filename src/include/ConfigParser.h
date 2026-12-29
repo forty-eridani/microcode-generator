@@ -28,6 +28,8 @@ typedef struct {
   size_t inputCount;
   Input
       inputs[MAX_IDENTIFIER_COUNT]; // Both contain the identifier and bit index
+  uint32_t emtpyInputs; // Inputs that we still have to loop over, but aren't
+                        // connected to signals
 
   size_t signalCount;
   Signal signals[MAX_IDENTIFIER_COUNT];

@@ -12,7 +12,7 @@ static const TokenType SyncMap[] = {
     [SYNC_IDENTIFIER] = TOKEN_IDENTIFIER,
 };
 
-static int getTokenRank(TokenType type) {
+int GetTokenRank(TokenType type) {
   switch (type) {
   case TOKEN_IDENTIFIER:
     return 0;
@@ -25,19 +25,17 @@ static int getTokenRank(TokenType type) {
   }
 }
 
-void Syncronize(Parser *parser, SyncToken syncToken) {
+void Syncronize(Parser *parser, SyncToken syncToken, bool consumeSync) {
   assert(syncToken >= SYNC_IDENTIFIER && syncToken <= SYNC_CLOSE_BRACE);
 
-  while (getTokenRank(Peek(parser).type) < (int)syncToken &&
+  while (GetTokenRank(Peek(parser).type) < (int)syncToken &&
          Peek(parser).type != TOKEN_EOF) {
-    Iterate(parser, NO_SYNC, NULL);
+    Iterate(parser, NO_SYNC, false, NULL);
   }
 
-  if (Peek(parser).type == SyncMap[syncToken]) {
-    Iterate(parser, NO_SYNC, NULL);
+  if (Peek(parser).type == SyncMap[syncToken] && consumeSync) {
+    Iterate(parser, NO_SYNC, false, NULL);
   }
-
-  int x;
 }
 
 Parser CreateParser(char *source) {
@@ -50,7 +48,7 @@ Parser CreateParser(char *source) {
   parser.tokenizer = tokenizer;
   parser.isError = false;
 
-  Iterate(&parser, SYNC_CLOSE_BRACE, NULL);
+  Iterate(&parser, SYNC_CLOSE_BRACE, true, NULL);
 
   return parser;
 }
@@ -61,14 +59,15 @@ Token Peek(Parser *parser) {
   return parser->nextToken;
 }
 
-bool Iterate(Parser *parser, SyncToken syncToken, Token *token) {
+bool Iterate(Parser *parser, SyncToken syncToken, bool consumeSync,
+             Token *token) {
   assert(parser);
 
   parser->curToken = parser->nextToken;
   parser->nextToken = GetToken(&parser->tokenizer);
 
   if (parser->nextToken.type == TOKEN_ERROR && syncToken != NO_SYNC) {
-    Syncronize(parser, syncToken);
+    Syncronize(parser, syncToken, consumeSync);
     parser->isError = true;
 
     return true;
@@ -89,7 +88,7 @@ bool Consume(Parser *parser, TokenType expected, SyncToken syncToken,
             parser->nextToken.line, GetTokenString(expected));
 
     parser->isError = true;
-    Syncronize(parser, syncToken);
+    Syncronize(parser, syncToken, true);
 
     if (parser->nextToken.type == TOKEN_EOF && token)
       token->type = TOKEN_EOF;
@@ -97,5 +96,5 @@ bool Consume(Parser *parser, TokenType expected, SyncToken syncToken,
     return true;
   }
 
-  return Iterate(parser, syncToken, token);
+  return Iterate(parser, syncToken, true, token);
 }

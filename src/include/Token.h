@@ -85,4 +85,7 @@ Identifier GetIdentifierStringFromToken(Token token);
 // Returns the token as a string
 const char *GetTokenString(TokenType type);
 
+// Places the identifier string into a buffer
+bool CopyIdentifierString(char* dest, Identifier identifier);
+
 #endif

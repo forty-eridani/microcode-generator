@@ -17,6 +17,16 @@
     .bitIndex = 0, .identifier = {.location = NULL, .len = 0 }                 \
   }
 
+
+static int ipow(int base, int exp) {
+  int result = 1;
+  for (int i = 0; i < exp; i++) {
+    result *= base;
+  }
+
+  return result;
+}
+
 // Returns true if there was an error
 static bool parseAssignment(Parser *parser, uint8_t *num) {
   assert(parser);
@@ -46,6 +56,7 @@ Config ParseConfig(Parser *parser) {
   Config config;
   config.inputCount = 0;
   config.signalCount = 0;
+  config.emtpyInputs = 0;
 
   Token token;
 
@@ -57,7 +68,7 @@ Config ParseConfig(Parser *parser) {
          Peek(parser).type != TOKEN_CLOSE_BRACE) {
     do {
       if (Peek(parser).type == TOKEN_ADDRESS_LEN) {
-        if (Iterate(parser, SYNC_SEMICOLON, NULL))
+        if (Iterate(parser, SYNC_SEMICOLON, true, NULL))
           break;
 
         uint8_t num;
@@ -67,7 +78,7 @@ Config ParseConfig(Parser *parser) {
         config.addressLen = num;
         filledAddressLen = true;
       } else if (Peek(parser).type == TOKEN_OUTPUT_WIDTH) {
-        if (Iterate(parser, SYNC_SEMICOLON, NULL))
+        if (Iterate(parser, SYNC_SEMICOLON, true, NULL))
           break;
 
         uint8_t num;
@@ -77,7 +88,7 @@ Config ParseConfig(Parser *parser) {
         config.outputWidth = num;
         filledOutputWidth = true;
       } else if (Peek(parser).type == TOKEN_OP_LEN) {
-        if (Iterate(parser, SYNC_SEMICOLON, NULL))
+        if (Iterate(parser, SYNC_SEMICOLON, true, NULL))
           break;
 
         uint8_t num;
@@ -87,7 +98,7 @@ Config ParseConfig(Parser *parser) {
         config.opLen = num;
         filledOpLen = true;
       } else if (Peek(parser).type == TOKEN_INPUTS) {
-        if (Iterate(parser, SYNC_SEMICOLON, NULL))
+        if (Iterate(parser, SYNC_SEMICOLON, true, NULL))
           break;
 
         if (Consume(parser, TOKEN_EQUAL, SYNC_SEMICOLON, &token))
@@ -113,7 +124,7 @@ Config ParseConfig(Parser *parser) {
 
         filledInputs = true;
       } else if (Peek(parser).type == TOKEN_SIGNALS) {
-        if (Iterate(parser, SYNC_SEMICOLON, NULL))
+        if (Iterate(parser, SYNC_SEMICOLON, true, NULL))
           break;
 
         if (Consume(parser, TOKEN_EQUAL, SYNC_SEMICOLON, &token))
@@ -125,6 +136,7 @@ Config ParseConfig(Parser *parser) {
               break;
 
             Identifier identifier = GetIdentifierStringFromToken(token);
+
 
             if (Consume(parser, TOKEN_COLON, SYNC_IDENTIFIER, &token))
               break;
@@ -138,7 +150,7 @@ Config ParseConfig(Parser *parser) {
         }
         filledSignals = true;
       } else if (Peek(parser).type == TOKEN_ITER_LEN) {
-        if (Iterate(parser, SYNC_SEMICOLON, NULL))
+        if (Iterate(parser, SYNC_SEMICOLON, true, NULL))
           break;
 
         uint8_t num;
@@ -152,7 +164,7 @@ Config ParseConfig(Parser *parser) {
                 "[Config Error Line %u] Expected config parameter, got %s "
                 "instead.\n",
                 Peek(parser).line, GetTokenString(Peek(parser).type));
-        Syncronize(parser, SYNC_SEMICOLON);
+        Syncronize(parser, SYNC_SEMICOLON, true);
       }
       Consume(parser, TOKEN_SEMICOLON, SYNC_SEMICOLON, NULL);
     } while (false);
@@ -189,6 +201,14 @@ Config ParseConfig(Parser *parser) {
     parser->isError = true;
   }
 
+  for (int i = 0; i < config.inputCount; i++) {
+	config.emtpyInputs |= 1 << config.inputs[i].bitIndex;
+  }
+  config.emtpyInputs |= ~0 << config.addressLen;
+  config.emtpyInputs |= ipow(2, config.iterLen) - 1;
+  config.emtpyInputs |= (ipow(2, config.opLen) - 1) << (config.addressLen - config.opLen);
+  config.emtpyInputs = ~config.emtpyInputs;
+
   Consume(parser, TOKEN_CLOSE_BRACE, SYNC_CLOSE_BRACE, NULL);
 
   return config;
@@ -196,7 +216,7 @@ Config ParseConfig(Parser *parser) {
 
 Input GetInput(Config config, Identifier identifier) {
   for (int i = 0; i < config.inputCount; i++) {
-    size_t cmpSize = identifier.len > config.inputs[i].identifier.len;
+    size_t cmpSize = identifier.len > config.inputs[i].identifier.len ? identifier.len : config.inputs[i].identifier.len;
     if (strncmp(config.inputs[i].identifier.location, identifier.location,
                 cmpSize) == 0)
       return config.inputs[i];
@@ -207,7 +227,7 @@ Input GetInput(Config config, Identifier identifier) {
 
 Signal GetSignal(Config config, Identifier identifier) {
   for (int i = 0; i < config.signalCount; i++) {
-    size_t cmpSize = identifier.len > config.signals[i].identifier.len;
+    size_t cmpSize = identifier.len > config.signals[i].identifier.len ? identifier.len : config.signals[i].identifier.len;
     if (strncmp(config.signals[i].identifier.location, identifier.location,
                 cmpSize) == 0)
       return config.signals[i];

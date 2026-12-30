@@ -10,6 +10,7 @@ static const TokenType SyncMap[] = {
     [SYNC_SEMICOLON] = TOKEN_SEMICOLON,
     [SYNC_CLOSE_BRACE] = TOKEN_CLOSE_BRACE,
     [SYNC_IDENTIFIER] = TOKEN_IDENTIFIER,
+    [SYNC_EOF] = TOKEN_EOF,
 };
 
 int GetTokenRank(TokenType type) {
@@ -21,7 +22,7 @@ int GetTokenRank(TokenType type) {
   case TOKEN_CLOSE_BRACE:
     return 2;
   case TOKEN_EOF:
-	return 3;
+    return 3;
   default:
     return -1;
   }
@@ -30,8 +31,7 @@ int GetTokenRank(TokenType type) {
 void Syncronize(Parser *parser, SyncToken syncToken, bool consumeSync) {
   assert(syncToken >= SYNC_IDENTIFIER && syncToken <= SYNC_CLOSE_BRACE);
 
-  while (GetTokenRank(Peek(parser).type) < (int)syncToken &&
-         Peek(parser).type != TOKEN_EOF) {
+  while (GetTokenRank(Peek(parser).type) < (int)syncToken) {
     Iterate(parser, NO_SYNC, false, NULL);
   }
 
@@ -41,10 +41,7 @@ void Syncronize(Parser *parser, SyncToken syncToken, bool consumeSync) {
 }
 
 Parser CreateParser(char *source) {
-  Tokenizer tokenizer = {
-      .source = source,
-      .cur = source,
-  };
+  Tokenizer tokenizer = CreateTokenizer(source);
 
   Parser parser;
   parser.tokenizer = tokenizer;
@@ -68,15 +65,15 @@ bool Iterate(Parser *parser, SyncToken syncToken, bool consumeSync,
   parser->curToken = parser->nextToken;
   parser->nextToken = GetToken(&parser->tokenizer);
 
+  if (token)
+    *token = parser->curToken;
+
   if (parser->nextToken.type == TOKEN_ERROR && syncToken != NO_SYNC) {
     Syncronize(parser, syncToken, consumeSync);
     parser->isError = true;
 
     return true;
   }
-
-  if (token)
-    *token = parser->curToken;
 
   return false;
 }
@@ -92,11 +89,10 @@ bool Consume(Parser *parser, TokenType expected, SyncToken syncToken,
     parser->isError = true;
     Syncronize(parser, syncToken, true);
 
-    if (parser->nextToken.type == TOKEN_EOF && token)
-      token->type = TOKEN_EOF;
-
     return true;
   }
 
   return Iterate(parser, syncToken, true, token);
 }
+
+Tokenizer *GetTokenizer(Parser *parser) { return &parser->tokenizer; }

@@ -9,7 +9,8 @@ typedef enum {
   SYNC_IDENTIFIER = 0,
   SYNC_SEMICOLON = 1,
   SYNC_CLOSE_BRACE = 2,
-  NO_SYNC = 3,
+  SYNC_EOF = 3,
+  NO_SYNC = 4,
 } SyncToken;
 
 typedef struct {
@@ -33,5 +34,7 @@ bool Iterate(Parser *parser, SyncToken syncToken, bool consumeSync,
 
 bool Consume(Parser *parser, TokenType tokenType, SyncToken syncToken,
              Token *token);
+
+Tokenizer* GetTokenizer(Parser* parser);
 
 #endif

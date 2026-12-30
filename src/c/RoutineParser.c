@@ -147,7 +147,8 @@ static void parseStatement(Parser *parser, Config config,
                     &identifierToken))
           break;
 
-        Identifier identifier = GetIdentifierStringFromToken(identifierToken);
+        Identifier identifier =
+            GetIdentifierStringFromToken(GetTokenizer(parser), identifierToken);
 
         if (Consume(parser, TOKEN_COLON, SYNC_IDENTIFIER, NULL))
           break;
@@ -157,7 +158,8 @@ static void parseStatement(Parser *parser, Config config,
           break;
 
         Signal signal =
-            GetSignal(config, GetIdentifierStringFromToken(identifierToken));
+            GetSignal(config, GetIdentifierStringFromToken(GetTokenizer(parser),
+                                                           identifierToken));
 
         char signalString[256] = {'\0'};
         CopyIdentifierString(signalString, identifier);
@@ -253,6 +255,8 @@ HexData GetHexData(Parser *parser, Config config) {
       }
     } while (false);
   }
+
+  Consume(parser, TOKEN_CLOSE_BRACE, SYNC_CLOSE_BRACE, NULL);
 
   return data;
 }

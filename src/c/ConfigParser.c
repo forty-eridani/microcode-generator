@@ -107,7 +107,8 @@ Config ParseConfig(Parser *parser) {
             if (Consume(parser, TOKEN_IDENTIFIER, SYNC_IDENTIFIER, &token))
               break;
 
-            Identifier identifier = GetIdentifierStringFromToken(token);
+            Identifier identifier =
+                GetIdentifierStringFromToken(GetTokenizer(parser), token);
 
             if (Consume(parser, TOKEN_COLON, SYNC_IDENTIFIER, &token))
               break;
@@ -133,7 +134,8 @@ Config ParseConfig(Parser *parser) {
             if (Consume(parser, TOKEN_IDENTIFIER, SYNC_IDENTIFIER, &token))
               break;
 
-            Identifier identifier = GetIdentifierStringFromToken(token);
+            Identifier identifier =
+                GetIdentifierStringFromToken(GetTokenizer(parser), token);
 
             if (Consume(parser, TOKEN_COLON, SYNC_IDENTIFIER, &token))
               break;

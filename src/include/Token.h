@@ -4,6 +4,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define MAX_IDENTIFIERS UINT8_MAX
+#define MAX_IDENTIFIER_LEN UINT8_MAX
+
 typedef enum {
   // Pairs
   TOKEN_OPEN_BRACE = 1,
@@ -62,6 +65,10 @@ typedef struct {
 typedef struct {
   const char *source;
   char *cur;
+
+  int line;
+  Identifier identifierTable[MAX_IDENTIFIERS];
+  unsigned int nextIdentifierIndex;
 } Tokenizer;
 
 Tokenizer CreateTokenizer(char *source);
@@ -71,21 +78,21 @@ Tokenizer CreateTokenizer(char *source);
 Token GetToken(Tokenizer *tokenizer);
 
 // Prints the token to stdout
-void PrintToken(Token token);
+void PrintToken(Tokenizer* tokenizer, Token token);
 
 // Gets the identifier from the id of an identifier token. Returns an empty
 // identifier if there is no token at the given index
-Identifier GetIdentifierStringFromId(uint8_t id);
+Identifier GetIdentifierStringFromId(Tokenizer *tokenizer, uint8_t id);
 
 // Gets the identifier from a token. Returns an empty identifier if
 // token is not an identifier or if the index inside of the token is out of
 // bounds.
-Identifier GetIdentifierStringFromToken(Token token);
+Identifier GetIdentifierStringFromToken(Tokenizer *tokenizer, Token token);
 
 // Returns the token as a string
 const char *GetTokenString(TokenType type);
 
 // Places the identifier string into a buffer
-bool CopyIdentifierString(char* dest, Identifier identifier);
+bool CopyIdentifierString(char *dest, Identifier identifier);
 
 #endif

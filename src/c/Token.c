@@ -4,16 +4,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define MAX_IDENTIFIERS UINT8_MAX
-#define MAX_IDENTIFIER_LEN UINT8_MAX
 #define MAX_NUM_LENGTH 3
 #define NULL_IDENTIFIER                                                        \
   (Identifier) { .location = NULL, .len = 0 }
 #define UNKNOWN_TOKEN_INDEX TOKEN_ERROR + 1
-
-static Identifier IdentifierTable[MAX_IDENTIFIERS];
-static unsigned int NextIdentifierIndex = 0;
-static unsigned int Line = 1;
 
 static const char *TokenStringMap[] = {
     [TOKEN_OPEN_BRACE] = "<Token '{'>",
@@ -87,38 +81,41 @@ static Token matchKeyword(Tokenizer *tokenizer, const char *keywordEnd,
   if (len == strlen(keywordEnd) &&
       strncmp(tokenizer->cur, keywordEnd, len) == 0) {
     tokenizer->cur = end;
-    return (Token){.type = type, .line = Line};
+    return (Token){.type = type, .line = tokenizer->line};
   } else {
-    if (NextIdentifierIndex >= MAX_IDENTIFIERS) {
+    if (tokenizer->nextIdentifierIndex >= MAX_IDENTIFIERS) {
       char buf[MAX_IDENTIFIERS] = {'\0'};
       strncpy(buf, tokenizer->cur, len);
 
-      fprintf(stderr,
-              "[Token Error Line %u] Identifier '%s' exceeds maximum "
-              "identifier amount of 256.",
-              Line, buf);
+      fprintf(
+          stderr,
+          "[Token Error tokenizer->line %u] Identifier '%s' exceeds maximum "
+          "identifier amount of 256.",
+          tokenizer->line, buf);
 
       tokenizer->cur = end;
-      return (Token){.type = TOKEN_ERROR, .line = Line, .data = {.num = 0}};
+      return (Token){
+          .type = TOKEN_ERROR, .line = tokenizer->line, .data = {.num = 0}};
     } else if (len > MAX_IDENTIFIER_LEN) {
       fprintf(stderr,
-              "[Token Error Line %u] Identifier exceeds maximum "
+              "[Token Error tokenizer->line %u] Identifier exceeds maximum "
               "identifier character limit of 256.",
-              Line);
+              tokenizer->line);
 
       tokenizer->cur = end;
-      return (Token){.type = TOKEN_ERROR, .line = Line, .data = {.num = 0}};
+      return (Token){
+          .type = TOKEN_ERROR, .line = tokenizer->line, .data = {.num = 0}};
     }
 
-    IdentifierTable[NextIdentifierIndex++] = (Identifier){
+    tokenizer->identifierTable[tokenizer->nextIdentifierIndex++] = (Identifier){
         .location = tokenizer->cur,
         .len = len,
     };
 
     tokenizer->cur = end;
     return (Token){.type = TOKEN_IDENTIFIER,
-                   .data = NextIdentifierIndex - 1,
-                   .line = Line};
+                   .data = tokenizer->nextIdentifierIndex - 1,
+                   .line = tokenizer->line};
   }
 }
 
@@ -129,7 +126,7 @@ static Token matchIdentifier(Tokenizer *tokenizer) {
 
   size_t len = end - tokenizer->cur;
 
-  if (NextIdentifierIndex >= MAX_IDENTIFIERS) {
+  if (tokenizer->nextIdentifierIndex >= MAX_IDENTIFIERS) {
     char buf[MAX_IDENTIFIER_LEN] = {'\0'};
     strncpy(buf, tokenizer->cur, len);
 
@@ -137,33 +134,35 @@ static Token matchIdentifier(Tokenizer *tokenizer) {
             "[Token Error Line %u] Identifier '%s' exceeds maximum identifier "
             "amount "
             "of 256.\n",
-            Line, buf);
+            tokenizer->line, buf);
 
     tokenizer->cur = end;
-    return (Token){.type = TOKEN_ERROR, .line = Line, .data = {.num = 0}};
+    return (Token){
+        .type = TOKEN_ERROR, .line = tokenizer->line, .data = {.num = 0}};
   } else if (len > MAX_IDENTIFIER_LEN) {
     fprintf(stderr,
             "[Token Error Line %u] Identifier exceeds maximum "
             "identifier character limit of 256.\n",
-            Line);
+            tokenizer->line);
 
     tokenizer->cur = end;
-    return (Token){.type = TOKEN_ERROR, .line = Line, .data = {.num = 0}};
+    return (Token){
+        .type = TOKEN_ERROR, .line = tokenizer->line, .data = {.num = 0}};
   }
 
-  IdentifierTable[NextIdentifierIndex++] = (Identifier){
+  tokenizer->identifierTable[tokenizer->nextIdentifierIndex++] = (Identifier){
       .location = tokenizer->cur,
       .len = len,
   };
 
   tokenizer->cur = end;
   return (Token){.type = TOKEN_IDENTIFIER,
-                 .data = {.id = NextIdentifierIndex - 1},
-                 .line = Line};
+                 .data = {.id = tokenizer->nextIdentifierIndex - 1},
+                 .line = tokenizer->line};
 }
 
 Tokenizer CreateTokenizer(char *source) {
-  return (Tokenizer){.source = source, .cur = source};
+  return (Tokenizer){.source = source, .cur = source, .line = 1, .nextIdentifierIndex = 0};
 }
 
 Token GetToken(Tokenizer *tokenizer) {
@@ -251,19 +250,21 @@ Token GetToken(Tokenizer *tokenizer) {
 
       if (end - s > MAX_NUM_LENGTH) {
         fprintf(stderr,
-                "[Token Error Line %u] Number of length %lu exceeded maximum "
+                "[Token Error tokenizer->line %u] Number of length %lu "
+                "exceeded maximum "
                 "length of %u digits.\n",
-                Line, end - tokenizer->cur, MAX_NUM_LENGTH);
+                tokenizer->line, end - tokenizer->cur, MAX_NUM_LENGTH);
 
         tokenizer->cur = end;
-        return (Token){.type = TOKEN_ERROR, .line = Line, .data = {.num = 0}};
+        return (Token){
+            .type = TOKEN_ERROR, .line = tokenizer->line, .data = {.num = 0}};
       }
 
       char buf[MAX_NUM_LENGTH + 1] = {'\0'};
       strncpy(buf, s, end - s);
 
       token = (Token){
-          .line = Line,
+          .line = tokenizer->line,
           .type = TOKEN_NUMBER,
           .data = {.num = atoi(buf)},
       };
@@ -276,22 +277,22 @@ Token GetToken(Tokenizer *tokenizer) {
 
       switch (c) {
       case '{':
-        token = (Token){.type = TOKEN_OPEN_BRACE};
+        token = (Token){.type = TOKEN_OPEN_BRACE, .line = tokenizer->line};
         break;
       case '}':
-        token = (Token){.type = TOKEN_CLOSE_BRACE};
+        token = (Token){.type = TOKEN_CLOSE_BRACE, .line = tokenizer->line};
         break;
       case '(':
-        token = (Token){.type = TOKEN_OPEN_PAREN};
+        token = (Token){.type = TOKEN_OPEN_PAREN, .line = tokenizer->line};
         break;
       case ')':
-        token = (Token){.type = TOKEN_CLOSE_PAREN};
+        token = (Token){.type = TOKEN_CLOSE_PAREN, .line = tokenizer->line};
         break;
       case ';':
-        token = (Token){.type = TOKEN_SEMICOLON};
+        token = (Token){.type = TOKEN_SEMICOLON, .line = tokenizer->line};
         break;
       case ':':
-        token = (Token){.type = TOKEN_COLON};
+        token = (Token){.type = TOKEN_COLON, .line = tokenizer->line};
         break;
       case '#':
         while (*tokenizer->cur != '\0' && *tokenizer->cur != '\n')
@@ -299,17 +300,20 @@ Token GetToken(Tokenizer *tokenizer) {
 
         return GetToken(tokenizer);
       case '=':
-        token = (Token){.type = TOKEN_EQUAL};
+        token = (Token){.type = TOKEN_EQUAL, .line = tokenizer->line};
         break;
       case '\n':
-        Line++;
+        tokenizer->line++;
         tokenizer->cur++;
 
         return GetToken(tokenizer);
       default: {
-        fprintf(stderr, "[Token Error Line %u] Could not parse token '%c'.\n",
-                Line, c);
-        token = (Token){.type = TOKEN_ERROR, .line = Line, .data = {.num = 0}};
+        fprintf(
+            stderr,
+            "[Token Error tokenizer->line %u] Could not parse token '%c'.\n",
+            tokenizer->line, c);
+        token = (Token){
+            .type = TOKEN_ERROR, .line = tokenizer->line, .data = {.num = 0}};
         break;
       }
       }
@@ -318,16 +322,16 @@ Token GetToken(Tokenizer *tokenizer) {
     }
   }
 
-  return (Token){.type = TOKEN_EOF, .line = Line};
+  return (Token){.type = TOKEN_EOF, .line = tokenizer->line};
 }
 
-void PrintToken(Token token) {
+void PrintToken(Tokenizer *tokenizer, Token token) {
   if (token.type < TOKEN_OPEN_BRACE || token.type > TOKEN_ERROR) {
     printf("<Unknown Token Type '%u'>\n", token.type);
   } else if (token.type == TOKEN_IDENTIFIER) {
     char identifierBuf[MAX_IDENTIFIER_LEN] = {'\0'};
-    strncpy(identifierBuf, IdentifierTable[token.data.id].location,
-            IdentifierTable[token.data.id].len);
+    strncpy(identifierBuf, tokenizer->identifierTable[token.data.id].location,
+            tokenizer->identifierTable[token.data.id].len);
     printf("<Token Identifier, '%s'>\n", identifierBuf);
   } else if (token.type == TOKEN_NUMBER) {
     printf("<Token Number, '%u'>\n", token.data.num);
@@ -336,28 +340,29 @@ void PrintToken(Token token) {
   }
 }
 
-Identifier GetIdentifierStringFromId(uint8_t id) {
-  if (id >= NextIdentifierIndex) {
+Identifier GetIdentifierStringFromId(Tokenizer *tokenizer, uint8_t id) {
+  if (id >= tokenizer->nextIdentifierIndex) {
     fprintf(stderr,
             "[Token Error Line %u] Attempting to retrieve identifier from id "
             "'%u' that "
             "is out of bounds.\n",
-            Line, id);
+            tokenizer->line, id);
     return NULL_IDENTIFIER;
   }
 
-  return IdentifierTable[id];
+  return tokenizer->identifierTable[id];
 }
 
-Identifier GetIdentifierStringFromToken(Token token) {
+Identifier GetIdentifierStringFromToken(Tokenizer *tokenizer, Token token) {
   if (token.type != TOKEN_IDENTIFIER) {
     fprintf(stderr,
-            "[Token Error Line %u] Token of type '%u' is not an identifier.\n",
-            Line, token.type);
+            "[Token Error token.line %u] Token of type '%u' is not an "
+            "identifier.\n",
+            token.line, token.type);
     return NULL_IDENTIFIER;
   }
 
-  return GetIdentifierStringFromId(token.data.id);
+  return GetIdentifierStringFromId(tokenizer, token.data.id);
 }
 
 const char *GetTokenString(TokenType type) {

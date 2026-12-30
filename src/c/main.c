@@ -16,7 +16,7 @@ static void printBinary(uint32_t value, size_t bitsToPrint) {
 int main() {
   char *str =
       "{ address_len = 8; output_width = 8; op_len = 2; inputs = interupt:3; "
-      "signals = we:0; iter_len = 3; } { op 0 { we:off; we:on; } }";
+      "signals = we:0; iter_len = 3; } { op 0 { we:off; we:on;";
 
   Parser p = CreateParser(str);
   Config config = ParseConfig(&p);

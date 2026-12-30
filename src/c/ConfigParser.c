@@ -17,7 +17,6 @@
     .bitIndex = 0, .identifier = {.location = NULL, .len = 0 }                 \
   }
 
-
 static int ipow(int base, int exp) {
   int result = 1;
   for (int i = 0; i < exp; i++) {
@@ -64,8 +63,7 @@ Config ParseConfig(Parser *parser) {
     return config;
   }
 
-  while (Peek(parser).type != TOKEN_EOF &&
-         Peek(parser).type != TOKEN_CLOSE_BRACE) {
+  while (GetTokenRank(Peek(parser).type) < GetTokenRank(TOKEN_CLOSE_BRACE)) {
     do {
       if (Peek(parser).type == TOKEN_ADDRESS_LEN) {
         if (Iterate(parser, SYNC_SEMICOLON, true, NULL))
@@ -137,7 +135,6 @@ Config ParseConfig(Parser *parser) {
 
             Identifier identifier = GetIdentifierStringFromToken(token);
 
-
             if (Consume(parser, TOKEN_COLON, SYNC_IDENTIFIER, &token))
               break;
 
@@ -202,11 +199,12 @@ Config ParseConfig(Parser *parser) {
   }
 
   for (int i = 0; i < config.inputCount; i++) {
-	config.emtpyInputs |= 1 << config.inputs[i].bitIndex;
+    config.emtpyInputs |= 1 << config.inputs[i].bitIndex;
   }
   config.emtpyInputs |= ~0 << config.addressLen;
   config.emtpyInputs |= ipow(2, config.iterLen) - 1;
-  config.emtpyInputs |= (ipow(2, config.opLen) - 1) << (config.addressLen - config.opLen);
+  config.emtpyInputs |= (ipow(2, config.opLen) - 1)
+                        << (config.addressLen - config.opLen);
   config.emtpyInputs = ~config.emtpyInputs;
 
   Consume(parser, TOKEN_CLOSE_BRACE, SYNC_CLOSE_BRACE, NULL);
@@ -216,7 +214,9 @@ Config ParseConfig(Parser *parser) {
 
 Input GetInput(Config config, Identifier identifier) {
   for (int i = 0; i < config.inputCount; i++) {
-    size_t cmpSize = identifier.len > config.inputs[i].identifier.len ? identifier.len : config.inputs[i].identifier.len;
+    size_t cmpSize = identifier.len > config.inputs[i].identifier.len
+                         ? identifier.len
+                         : config.inputs[i].identifier.len;
     if (strncmp(config.inputs[i].identifier.location, identifier.location,
                 cmpSize) == 0)
       return config.inputs[i];
@@ -227,7 +227,9 @@ Input GetInput(Config config, Identifier identifier) {
 
 Signal GetSignal(Config config, Identifier identifier) {
   for (int i = 0; i < config.signalCount; i++) {
-    size_t cmpSize = identifier.len > config.signals[i].identifier.len ? identifier.len : config.signals[i].identifier.len;
+    size_t cmpSize = identifier.len > config.signals[i].identifier.len
+                         ? identifier.len
+                         : config.signals[i].identifier.len;
     if (strncmp(config.signals[i].identifier.location, identifier.location,
                 cmpSize) == 0)
       return config.signals[i];

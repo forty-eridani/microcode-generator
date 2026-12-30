@@ -20,6 +20,8 @@ int GetTokenRank(TokenType type) {
     return 1;
   case TOKEN_CLOSE_BRACE:
     return 2;
+  case TOKEN_EOF:
+	return 3;
   default:
     return -1;
   }

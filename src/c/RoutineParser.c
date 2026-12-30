@@ -205,8 +205,7 @@ HexData GetHexData(Parser *parser, Config config) {
   if (Consume(parser, TOKEN_OPEN_BRACE, SYNC_CLOSE_BRACE, NULL))
     return data;
 
-  while (Peek(parser).type != TOKEN_EOF &&
-         Peek(parser).type != TOKEN_CLOSE_BRACE) {
+  while (GetTokenRank(Peek(parser).type) < GetTokenRank(TOKEN_CLOSE_BRACE)) {
 
     do {
       if (Peek(parser).type == TOKEN_OP) {

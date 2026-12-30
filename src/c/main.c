@@ -28,13 +28,13 @@ int main() {
 
   HexData data = GetHexData(&p, config);
 
-  for (int i = 0; i < 256; i++) {
-    printf("Address: ");
-    printBinary(i, 8);
-    printf(", Signal: ");
-    printBinary(data.bytes[i], 8);
-	printf("\n");
-  }
+  //  for (int i = 0; i < 256; i++) {
+  //    printf("Address: ");
+  //    printBinary(i, 8);
+  //    printf(", Signal: ");
+  //    printBinary(data.bytes[i], 8);
+  // printf("\n");
+  //  }
 
   FreeHexData(&data);
 
